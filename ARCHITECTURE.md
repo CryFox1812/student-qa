@@ -23,3 +23,6 @@ src/state.tsx содержит общий React Context. useEffect загруж�
 src/ui.tsx содержит общие элементы. src/pages хранит страницы. Фильтры и шаги живут в URL, предыдущий контекст перехода хранится в location.state. Маршруты редактирования вопроса работают только в браузере, где создана запись.
 
 scripts/demo.mjs обслуживает готовую сборку на локальном порту 5188 без установленных npm-пакетов. scripts/serve.mjs запускает сервер данных только на loopback и на свободном порту. Прокси Vite направляет запросы клиента к этому серверу. scripts/start.mjs запускает dev или preview, scripts/test-server.mjs поднимает preview на время теста. Проверки находятся в tests/app.spec.js.
+## Опубликованная версия
+
+GitHub Pages использует production-сборку с базовым путём /student-qa/ и HashRouter. Внешний источник FAQ задан при сборке через VITE_FAQ_URL: GET к публичному GitHub Contents API, заголовок Accept: application/vnd.github.raw+json. Запрос не передаёт пользовательские вопросы и оценки. Локальная версия сохраняет BrowserRouter и GET /api/faq.

@@ -393,3 +393,69 @@ test("Mobile contents has aligned labels and icons", async ({ page }) => {
     expect(row.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test("Related FAQ and article return links preserve the navigation context", async ({
+  page,
+}) => {
+  await page.goto("/guides/attendance");
+  await page.locator(".toc-desktop a[href*='/faq?item=absence']").click();
+  await expect(page.locator("header > a").first()).toHaveAttribute(
+    "href",
+    "/guides/attendance",
+  );
+  await page.locator("header > a").first().click();
+  await expect(page).toHaveURL(/\/guides\/attendance$/);
+
+  await page.goto("/search?q=пропуск");
+  const source = page.url();
+  await page.locator('a[href="/faq?item=absence"]').first().click();
+  await page.locator(".related-guide-link").click();
+  await page.locator("header > a").first().click();
+  await page.locator("header > a").first().click();
+  await expect(page).toHaveURL(source);
+  await page.locator('a[href="/faq?item=absence"]').first().click();
+  await page.locator(".faq-filter input").fill("баллы");
+  await page.locator("header > a").first().click();
+  await expect(page).toHaveURL(source);
+});
+
+test("Unknown filter values resolve to a valid category and search type", async ({
+  page,
+}) => {
+  await page.goto("/faq?topic=unrecognized");
+  await expect(
+    page.locator(".categories button[aria-pressed=true]"),
+  ).toHaveCount(1);
+  await expect(page.locator(".faq").first()).toBeVisible();
+  await page.goto("/search?type=unrecognized");
+  await expect(
+    page.locator(".result-filters button[aria-pressed=true]"),
+  ).toHaveCount(1);
+  await expect(page.locator(".row").first()).toBeVisible();
+});
+
+test("Form validation associates accessible error and length descriptions with fields", async ({
+  page,
+}) => {
+  await page.goto("/questions/new");
+  await page.getByText("Отправить вопрос", { exact: true }).click();
+  await expect(page.getByRole("combobox")).toHaveAccessibleDescription(
+    "Укажите категорию",
+  );
+  await expect(page.locator("textarea").first()).toHaveAccessibleDescription(
+    /От 10 до 160/,
+  );
+});
+
+test("Invalid API contract has recoverable error state", async ({ page }) => {
+  await page.route("**/api/faq", (route) =>
+    route.fulfill({
+      json: [{ id: "bad", title: "Bad", category: "Unknown", answer: "Bad" }],
+    }),
+  );
+  await page.goto("/faq");
+  await expect(page.getByText(/Не удалось загрузить/)).toBeVisible();
+  await page.unroute("**/api/faq");
+  await page.getByText("Повторить", { exact: true }).click();
+  await expect(page.locator(".faq").first()).toBeVisible();
+});

@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+} from "react";
 import { Maximize2, Minimize2, Minus, Plus, Scan, Play } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { origin, useCamera, type Camera } from "./useCamera";
@@ -91,6 +97,47 @@ export function ScreenMap({
     return () => document.removeEventListener("fullscreenchange", change);
   }, []);
 
+  function closeFullscreen() {
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+  }
+  function toggleFullscreen() {
+    if (document.fullscreenElement === shell.current) closeFullscreen();
+    else if (shell.current?.requestFullscreen)
+      void shell.current.requestFullscreen().catch(() => {});
+  }
+  // Keep the keyboard-focused card visible without changing selection.
+  function revealFocusedCard(event: FocusEvent<HTMLDivElement>) {
+    const card = event.target;
+    if (
+      !(card instanceof HTMLButtonElement) ||
+      !card.dataset.mapNode ||
+      !card.matches(":focus-visible")
+    )
+      return;
+    const bounds = viewport.current?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return;
+    const rect = card.getBoundingClientRect();
+    const inset = 8;
+    function offset(start: number, end: number, min: number, max: number) {
+      if (end - start > max - min - 2 * inset)
+        return (min + max - start - end) / 2;
+      if (start < min + inset) return min + inset - start;
+      if (end > max - inset) return max - inset - end;
+      return 0;
+    }
+    const dx = offset(rect.left, rect.right, bounds.left, bounds.right);
+    const dy = offset(rect.top, rect.bottom, bounds.top, bounds.bottom);
+    if (dx || dy) {
+      animate(false);
+      reset({
+        ...view,
+        x: view.x + dx / bounds.width,
+        y: view.y + dy / bounds.height,
+      });
+    }
+  }
+
   function activate(id: number) {
     const node = screens[id];
     if (!node.articles.length) return;
@@ -109,7 +156,7 @@ export function ScreenMap({
       }
     } else if (node.category) {
       select(node.category);
-      if (full) void document.exitFullscreen();
+      if (full) closeFullscreen();
     }
   }
   return (
@@ -131,11 +178,7 @@ export function ScreenMap({
             aria-label={
               full ? "Выйти из полноэкранного режима" : "Полный экран"
             }
-            onClick={() =>
-              full
-                ? document.exitFullscreen()
-                : shell.current?.requestFullscreen()
-            }
+            onClick={toggleFullscreen}
           >
             {full ? <Minimize2 /> : <Maximize2 />}
           </button>
@@ -150,6 +193,7 @@ export function ScreenMap({
         data-drag={dragging}
         onPointerDownCapture={() => animate(false)}
         onWheelCapture={() => animate(false)}
+        onFocusCapture={revealFocusedCard}
         {...events}
       >
         <div
@@ -253,7 +297,7 @@ export function ScreenMap({
             to="/tour"
             state={{ returnTo: loc.pathname + loc.search }}
             onClick={() => {
-              if (full) void document.exitFullscreen();
+              if (full) closeFullscreen();
             }}
           >
             <Play />

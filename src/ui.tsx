@@ -79,7 +79,7 @@ export function Row({
     <Link
       className="row"
       to={entry.url}
-      state={{ from: loc.pathname + loc.search }}
+      state={{ from: loc.pathname + loc.search, fromState: loc.state }}
     >
       <span className={"icon " + (entry.kind === "Пульс" ? "" : "purple")}>
         {entry.kind === "Пульс" ? <CircleHelp /> : <GraduationCap />}

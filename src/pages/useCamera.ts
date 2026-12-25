@@ -12,6 +12,18 @@ export type Camera = Point & { zoom: number };
 export const origin: Camera = { x: 0, y: 0, zoom: 100 };
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
+// Validate camera values at the URL boundary as well as after each gesture.
+function normalizeCamera(value: Camera, restoring = false): Camera {
+  const finite = (n: number, fallback: number) =>
+    Number.isFinite(n) ? n : fallback;
+  const zoom = clamp(finite(value.zoom, origin.zoom), 50, 300);
+  const limit = zoom / 200 + 0.35;
+  const coordinate = (n: number) =>
+    restoring && Math.abs(n) > limit + 0.001
+      ? 0
+      : clamp(finite(n, 0), -limit, limit);
+  return { zoom, x: coordinate(value.x), y: coordinate(value.y) };
+}
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 function gesture(points: Point[]) {
   const [a, b] = points;
@@ -25,8 +37,8 @@ function gesture(points: Point[]) {
 // Смещение задаётся в долях окна, чтобы сохранять вид при смене размера.
 export function useCamera(initial: Camera, save: (view: Camera) => void) {
   const viewport = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState(initial);
-  const current = useRef(initial);
+  const [view, setView] = useState(() => normalizeCamera(initial, true));
+  const current = useRef(view);
   const [size, resize] = useState({ width: 0, height: 0 });
   const touches = useRef(new Map<number, Point>());
   const moved = useRef(false);
@@ -46,13 +58,7 @@ export function useCamera(initial: Camera, save: (view: Camera) => void) {
     return () => observer.disconnect();
   }, []);
   const apply = useCallback((v: Camera) => {
-    const zoom = clamp(v.zoom, 50, 300);
-    const limit = zoom / 200 + 0.35;
-    current.current = {
-      zoom,
-      x: clamp(v.x, -limit, limit),
-      y: clamp(v.y, -limit, limit),
-    };
+    current.current = normalizeCamera(v);
     setView(current.current);
   }, []);
   const pending = useRef<number | undefined>(undefined);
@@ -67,6 +73,7 @@ export function useCamera(initial: Camera, save: (view: Camera) => void) {
   const shift = useCallback(
     (a: Point, b: Point, zoom: number) => {
       const rect = viewport.current!.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
       const old = current.current;
       const k = clamp(zoom, 50, 300) / old.zoom;
       // Точка под курсором или серединой жеста остаётся под ней после изменения масштаба.

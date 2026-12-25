@@ -167,3 +167,64 @@ test("Only guide-bearing map cards can be opened", async ({ page }) => {
   await expect(target).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('a[href="/guides/attendance"]')).toBeVisible();
 });
+
+test("Malformed camera coordinates are normalized before rendering", async ({
+  page,
+}) => {
+  await page.goto("/guides?view=map&zoom=NaN&x=Infinity&y=99999");
+  const region = page.getByRole("region", { name: "Интерактивная карта" });
+  await expect(region).toBeVisible();
+  await expect
+    .poll(async () =>
+      region
+        .locator("[data-motion]")
+        .evaluate((el) => getComputedStyle(el).transform),
+    )
+    .toMatch(/^matrix\(/);
+  const transform = await region
+    .locator("[data-motion]")
+    .evaluate((el) => el.style.transform);
+  expect(transform).not.toMatch(/NaN|Infinity|99999/);
+  const visible = await region.locator("[data-map-node]").evaluateAll((nodes) =>
+    nodes.some((node) => {
+      const a = node.getBoundingClientRect(),
+        b = node.closest("[role=region]").getBoundingClientRect();
+      return (
+        a.right > b.left &&
+        a.left < b.right &&
+        a.bottom > b.top &&
+        a.top < b.bottom
+      );
+    }),
+  );
+  expect(visible).toBe(true);
+});
+
+test("Keyboard focus pans the mobile map to reveal each interactive card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/guides?view=map");
+  const region = page.getByRole("region", { name: "Интерактивная карта" });
+  await region.focus();
+  const total = await region.locator("button[data-map-node]").count();
+  expect(total).toBeGreaterThan(1);
+  for (let i = 0; i < total; i++) {
+    await page.keyboard.press("Tab");
+    await expect(region.locator("button[data-map-node]:focus")).toHaveCount(1);
+    await expect
+      .poll(() =>
+        region.locator("button[data-map-node]:focus").evaluate((card) => {
+          const a = card.getBoundingClientRect(),
+            b = card.closest("[role=region]").getBoundingClientRect();
+          return (
+            a.left >= b.left - 2 &&
+            a.right <= b.right + 2 &&
+            a.top >= b.top - 2 &&
+            a.bottom <= b.bottom + 2
+          );
+        }),
+      )
+      .toBe(true);
+  }
+});

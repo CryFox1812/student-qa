@@ -291,7 +291,11 @@ function Editor({
             invalid={tried && !topic}
             describedBy="category-error"
           />
-          {tried && !topic && <small role="alert">Укажите категорию</small>}
+          {tried && !topic && (
+            <small id="category-error" role="alert">
+              Укажите категорию
+            </small>
+          )}
           <label>
             Ваш вопрос
             <textarea
@@ -300,10 +304,14 @@ function Editor({
               required
               value={title}
               aria-invalid={tried && invalid}
+              aria-describedby="question-title-help"
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
-          <small role={tried && invalid ? "alert" : undefined}>
+          <small
+            id="question-title-help"
+            role={tried && invalid ? "alert" : undefined}
+          >
             От 10 до 160 символов · {title.trim().length} из 160
           </small>
           <label>

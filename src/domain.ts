@@ -31,7 +31,10 @@ export function parseFAQ(value: unknown): FAQ[] {
         ["id", "title", "category", "answer"].every(
           (k) => typeof q[k] === "string" && q[k].trim(),
         ) &&
-        (!q.guide || guides.some((g) => g.id === q.guide)),
+        topics.includes(q.category) &&
+        (q.guide === undefined ||
+          (typeof q.guide === "string" &&
+            guides.some((g) => g.id === q.guide))),
     ) ||
     new Set(value.map((q) => q.id)).size !== value.length
   )

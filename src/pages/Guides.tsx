@@ -25,7 +25,7 @@ export function Guides() {
   const { items } = useCatalog();
   const q = p.get("q") || "",
     selected = p.get("screen") || sections[0],
-    zoom = Number(p.get("zoom")) || 100;
+    zoom = p.has("zoom") ? Number(p.get("zoom")) : 100;
   function update(next: Record<string, string>) {
     set({ ...Object.fromEntries(p), ...next }, { replace: true });
   }
@@ -100,9 +100,9 @@ export function Guides() {
           selected={p.get("screen") || "none"}
           select={(screen) => update({ screen, q: "", view: "list" })}
           initial={{
-            zoom: Math.max(50, Math.min(300, zoom)),
-            x: Number(p.get("x")) || 0,
-            y: Number(p.get("y")) || 0,
+            zoom,
+            x: Number(p.get("x") ?? 0),
+            y: Number(p.get("y") ?? 0),
           }}
           save={(v) =>
             update({
@@ -190,9 +190,10 @@ export function Article() {
         title={guide.title}
         back={from}
         backState={
-          from.startsWith("/tour")
+          loc.state?.fromState ??
+          (from.startsWith("/tour")
             ? { returnTo: loc.state?.returnTo }
-            : undefined
+            : undefined)
         }
         label={
           from.startsWith("/search")

@@ -114,7 +114,9 @@ export function Home() {
 export function Results() {
   const [params, set] = useSearchParams();
   const q = params.get("q") || "",
-    type = params.get("type") || "Все";
+    type =
+      ["Все", "Пульс", "Учёба"].find((item) => item === params.get("type")) ||
+      "Все";
   const { items, status } = useCatalog();
   const matches = search(items, q);
   const filtered = matches.filter((e) => type === "Все" || e.kind === type);
@@ -142,7 +144,7 @@ export function Results() {
           {filtered.map((e) => (
             <Row key={e.url} entry={e} />
           ))}
-          {!filtered.length && status !== "loading" && (
+          {!filtered.length && (type === "Пульс" || status === "ready") && (
             <div className="empty">
               <h2>Ничего не нашлось</h2>
               <p>Проверьте запрос или попробуйте другую тему.</p>
@@ -162,7 +164,10 @@ export function FAQPage() {
   const active = faq.find((i) => i.id === params.get("item"));
   const categories = [...new Set(faq.map((i) => i.category))];
   const category =
-    active?.category || params.get("topic") || categories[0] || "";
+    active?.category ||
+    categories.find((item) => item === params.get("topic")) ||
+    categories[0] ||
+    "";
   const q = params.get("q") || "";
   const categoryIcons = [
     CalendarDays,
@@ -179,13 +184,25 @@ export function FAQPage() {
           .includes(q.trim().toLowerCase())
       : i.category === category,
   );
-  const from = loc.state?.from?.startsWith("/search") ? loc.state.from : null;
+  const source = loc.state?.from;
+  const from =
+    typeof source === "string" &&
+    (source.startsWith("/search") || source.startsWith("/guides/"))
+      ? source
+      : null;
   return (
     <>
       <Header
         title="Вопросы об учёбе"
         back={from || "/"}
-        label={from ? "К результатам" : "Главная"}
+        backState={from ? loc.state?.fromState : undefined}
+        label={
+          from?.startsWith("/search")
+            ? "К результатам"
+            : from
+              ? "К справке"
+              : "Главная"
+        }
       />
       <label className="faq-filter">
         <Search aria-hidden="true" />
@@ -195,7 +212,9 @@ export function FAQPage() {
           aria-label="Поиск по вопросам"
           placeholder="Искать во всех темах"
           value={q}
-          onChange={(e) => set({ q: e.target.value }, { replace: true })}
+          onChange={(e) =>
+            set({ q: e.target.value }, { replace: true, state: loc.state })
+          }
         />
       </label>
       <ApiStatus />
@@ -209,7 +228,7 @@ export function FAQPage() {
                 <button
                   key={c}
                   aria-pressed={!q && category === c}
-                  onClick={() => set({ topic: c })}
+                  onClick={() => set({ topic: c }, { state: loc.state })}
                 >
                   <span className="icon">
                     <Icon />
@@ -250,7 +269,10 @@ export function FAQPage() {
                       <Link
                         className="related-guide-link"
                         to={"/guides/" + guide.id}
-                        state={{ from: loc.pathname + loc.search }}
+                        state={{
+                          from: loc.pathname + loc.search,
+                          fromState: loc.state,
+                        }}
                       >
                         <span className="related-guide-icon">
                           <CircleHelp />
